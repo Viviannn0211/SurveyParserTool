@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<config>
+    <survey_check>
+        <!-- CSV 第一欄與第二欄的完整欄名 -->
+        <id_field>id</id_field>
+        <group_field>group</group_field>
+        <!-- 多個構念以逗號分隔，例如 Q,O 或 SUE,TE,AE,VI,BE,SP,IE,PI -->
+        <constructs>SUE,TE,AE,VI,BE,SP,IE,PI</constructs>
+        <straightline_threshold_percent>50</straightline_threshold_percent>
+    </survey_check>
+    <group_targets>
+        <group name="A" target="40"/>
+        <group name="B" target="40"/>
+        <group name="C" target="40"/>
+        <group name="D" target="40"/>
+    </group_targets>
+    <gui>
+        <title>問卷檢核</title>
+        <default_csv>csv/questionnaire.csv</default_csv>
+    </gui>
+</config>
