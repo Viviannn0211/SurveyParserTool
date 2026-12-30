@@ -1,0 +1,2 @@
+openpls-engine==1.10.0
+openpyxl>=3.1.5,<4

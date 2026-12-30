@@ -91,6 +91,35 @@ class SurveyRecord:
         return any(result.needs_review for result in self.constructs.values())
 
 
+def percent(value):
+    try:
+        number = Decimal(value)
+    except InvalidOperation:
+        raise ValueError("請輸入 0 至 100 的百分比") from None
+    if not number.is_finite() or not 0 <= number <= 100:
+        raise ValueError("請輸入 0 至 100 的百分比")
+    return number
+
+
+def straightline(record, threshold):
+    original = {k: v.strip() for c in record.constructs.values() for k, v in c.original.items()}
+    fields = record.question_order
+    previous = None
+    length = longest = end = 0
+    for i, key in enumerate(fields):
+        score = Decimal(original[key]) if original[key] else None
+        length = 0 if score is None else length + 1 if previous == score else 1
+        previous = score
+        if length > longest:
+            longest, end = length, i
+    if longest >= 2 and longest * 100 > threshold * len(fields):
+        run = fields[end - longest + 1:end + 1]
+        note = (f"{run[0]}–{run[-1]}，{longest}/{len(fields)} 題"
+                f"（{longest/len(fields):.2%}），門檻 {threshold}%")
+        return run, note
+    return (), ""
+
+
 def check_construct(row, name, questions):
     original = {key: row[key] for key in questions}
     answers = {key: value.strip() for key, value in original.items()}
@@ -113,10 +142,6 @@ def check_construct(row, name, questions):
     result = ConstructResult(original, answers, missing, lines, False)
     heading = f"  {name}｜已答 {count}/{total} 題"
     if not missing:
-        if len(set(answered)) == 1:
-            lines.append(heading)
-            lines.append(f"    同一構念全選相同答案（均為 {answered[0]} 分），待人工確認")
-            result.needs_review = True
         return result
 
     names = "、".join(missing)
@@ -159,19 +184,24 @@ def load_survey(csv_path, config=None):
 def main():
     csv_path = input("請貼上問卷 CSV 的路徑：").strip().strip('"')
     try:
-        records = load_survey(csv_path)
+        config = load_config()
+        threshold = percent(config.threshold)
+        records = load_survey(csv_path, config)
     except (OSError, ValueError, csv.Error) as error:
         raise SystemExit(f"讀取失敗：{error}") from error
 
     found = False
     for record in records:
         details = [line for result in record.constructs.values() for line in result.lines]
+        _, note = straightline(record, threshold)
+        if note:
+            details.append("  直線作答，待人工確認：" + note)
         if details:
             found = True
             print(f"\n作答編號 {record.id}｜組別 {record.group}")
             print("\n".join(details))
     if not found:
-        print("檢核完成，未發現漏填或同一構念全選相同答案。")
+        print("檢核完成，未發現漏填或超過門檻的直線作答。")
 
 
 if __name__ == "__main__":
