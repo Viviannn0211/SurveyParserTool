@@ -5,7 +5,7 @@ const tabs = [...document.querySelectorAll("nav button")];
 const states = ["正常","自動補值","待人工確認"];
 const colors = ["#245ea7","#08796e","#b26512","#bd364c","#6747b7"];
 const token = location.hash.slice(1);
-let data, file, visible=[], chosen=new Set(), notes={}, current, tab=0;
+let data, file, visible=[], chosen=new Set(), current, tab=0;
 let sort=-1, direction=1, busy=false, running=false;
 const logs=[], results=[];
 
@@ -24,7 +24,7 @@ function report(text,error=false){
 async function request(route, params={}){
   const response=await fetch("/"+route,{method:"POST",headers:{"X-Session":token},
     body:params instanceof File?params:JSON.stringify({version:data?.version,...params})});
-  if(response.status===403) throw Error("連線失效，請開啟終端機顯示的完整網址");
+  if(response.status===403) throw Error("請貼上終端機顯示的完整網址，包含 # 和後面的所有字元。");
   const value=await response.json();
   if(value.error) throw Error(value.error);
   return value;
@@ -38,7 +38,7 @@ async function perform(fn){
 }
 function controls(){
   for(const id of ["browse","reload","default","folder"]) $(id).disabled=busy;
-  for(const id of ["check","export","pls"]) $(id).disabled=busy||!chosen.size||(id==="pls"&&running);
+  for(const id of ["check","export","openpls"]) $(id).disabled=busy||!chosen.size||(id==="openpls"&&running);
   $("save").disabled=busy||!data;
   $("bulk").querySelectorAll("button").forEach(b=>b.disabled=busy||!data);
 }
@@ -48,7 +48,7 @@ function defaults(){
 async function load(input){
   if(data&&!confirm("重新載入會重設勾選與門檻，是否繼續？"))return;
   const next=await request(input?"upload":"load",input||{});
-  data=next;file=input;sort=-1;notes={};
+  data=next;file=input;sort=-1;
   document.title=document.querySelector("h1").textContent=data.title;
   $("source").textContent=(file?.name||data.name)+"　/　"+data.constructs.join("、");
   $("threshold").value=data.threshold;
@@ -58,13 +58,13 @@ async function load(input){
   $("search").value="";
   defaults();current=0;tab=0;
   render();
-  report("已讀取 "+data.rows.length+" 份問卷");
+  report("已讀取 "+data.rows.length+" 份問卷，預設勾選 "+chosen.size+" 份。要納入全部問卷，請清除篩選再按全選。");
   if(!valid())report("請設定有效的直線作答門檻（0–100%）",true);
 }
 function detail(){
   tabs.forEach((t,i)=>t.classList.toggle("on",tab===i));
   const r=data?.rows[current];
-  const text=r?[r.id+"　｜　組別 "+r.group+"　｜　"+r.status,notes[current],r.details].filter(Boolean).join("\n"):"請選擇問卷";
+  const text=r?[r.id+"　｜　組別 "+r.group+"　｜　"+r.status,r.details].filter(Boolean).join("\n"):"請選擇問卷";
   $("info").textContent=[text,logs.join("\n"),results.join("\n")||"尚無分析或匯出紀錄"][tab];
 }
 function stats(){
@@ -79,10 +79,11 @@ function stats(){
   const rows=data.targets.map(([name,target])=>{
     const {received,valid}=groups.get(name);
     const rate=target?Number((100*valid/target).toFixed(1))+"%":"—";
-    total[1]+=target;
+    if(target===null)total[1]="—";
+    else if(total[1]!=="—")total[1]+=target;
     total[2]+=received;
     total[3]+=valid;
-    return [name,target,received,valid,received-valid,Math.max(0,target-valid),rate];
+    return [name,target??"—",received,valid,received-valid,target===null?"—":Math.max(0,target-valid),rate];
   });
   rows.unshift(["組別","目標份數","回收份數","有效份數","排除份數","缺額","達成率"]);
   rows.push(total);
@@ -166,11 +167,11 @@ async function check(save){
   if(!valid())throw Error("請輸入 0 至 100 的百分比");
   const indices=[...chosen];
   const response=await request(save?"save":"check",{indices,threshold:$("threshold").value});
-  if(save)return report("已儲存直線作答預設門檻");
+  if(save)return report("已儲存直線作答預設門檻，重新讀取後自動套用");
+  data.rows=response.rows;
   for(const [key,note] of Object.entries(response.hits)){
     chosen.delete(Number(key));
-    notes[key]="直線作答紀錄　"+note;
-    report(data.rows[key].id+"　"+notes[key]);
+    report(data.rows[key].id+"　直線作答紀錄　"+note);
   }
   report("檢查 "+indices.length+" 份，取消勾選 "+(indices.length-chosen.size)+" 份，剩餘 "+chosen.size+" 份");
   tab=1;render();
@@ -178,20 +179,20 @@ async function check(save){
 function outcome(text,error=false){
   results.unshift(text);tab=2;detail();report(text,error);
 }
-async function poll(){
+async function poll(job){
   try{
-    const res=await request("poll");
-    if(res.code===null)return setTimeout(poll,1000);
-    outcome(res.code===0?"腳本已結束，請確認 SmartPLS 4 結果":"腳本失敗，結束碼 "+res.code,res.code!==0);
+    const res=await request("poll",{job});
+    if(res.code===null)return setTimeout(()=>poll(job),1000);
+    outcome((res.code===0?"":"分析失敗　")+res.message+(res.path?"　"+res.path:""),res.code!==0);
   }catch(e){outcome(e.message,true)}
   running=false;controls();
 }
-async function exportRows(pls){
+async function exportRows(route){
   const indices=[...chosen], filled=$("mode").value==="filled";
-  const res=await request(pls?"pls":"export",{indices,filled});
+  const res=await request(route,{indices,filled});
   outcome(indices.length+" 份"+(filled?"補值後":"原始")+"作答已匯出至 "+res.path);
   if(res.warning)outcome(res.warning,true);
-  if(res.running){running=true;outcome("PLS4_scripts.py 執行中");setTimeout(poll,1000)}
+  if(res.running){running=true;outcome(res.job+" 分析中，正在估計 PLS-SEM 與 Bootstrap，請保留此分頁。");setTimeout(()=>poll(res.job),1000)}
 }
 $("browse").onclick=()=>$("file").click();
 $("file").onchange=e=>{
@@ -202,8 +203,8 @@ $("reload").onclick=()=>perform(()=>load(file));
 $("default").onclick=()=>perform(()=>load(null));
 $("save").onclick=()=>perform(()=>check(true));
 $("check").onclick=()=>perform(()=>check(false));
-$("export").onclick=()=>perform(()=>exportRows(false));
-$("pls").onclick=()=>perform(()=>exportRows(true));
+$("export").onclick=()=>perform(()=>exportRows("export"));
+$("openpls").onclick=()=>perform(()=>exportRows("openpls"));
 $("folder").onclick=()=>perform(()=>request("folder"));
 $("clear").onclick=()=>{$("search").value=$("group").value=$("status").value="";render()};
 for(const id of ["search","group","status"])$(id).oninput=render;
@@ -217,4 +218,8 @@ document.querySelectorAll("#bulk button").forEach((b,action)=>b.onclick=()=>{
   report(b.textContent+"，全檔勾選 "+chosen.size+" 份");render();
 });
 window.onresize=pin;
+// Pasting the full URL into an already open page can change only the fragment.
+window.addEventListener("hashchange",()=>{
+  if(!data && location.hash.slice(1)!==token) location.reload();
+});
 perform(()=>load(null));

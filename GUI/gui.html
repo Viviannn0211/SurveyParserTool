@@ -77,15 +77,14 @@ footer{padding:14px}
 <div class="line" id="bulk"><button>全選</button><button>取消全選</button><button>反向選取</button><button>排除待確認問卷</button><button>還原預設勾選</button>
 <small class="push">直線檢查與匯出涵蓋全部已勾選問卷</small></div>
 <div id="grid"><table><thead></thead><tbody></tbody></table></div>
-<div class="line small"><span id="summary"></span><span class="push">* 自動補值　 — 漏答　 黃底同分需確認</span></div>
+<div class="line small"><span id="summary"></span><span class="push">* 自動補值　 — 漏答　 黃底直線作答需確認</span></div>
 </section>
 <section><nav><button class="on">檢核詳細資訊</button><button>執行紀錄</button><button>分析與匯出</button></nav>
 <pre id="info"></pre></section>
 <footer><span id="notice" role="status">正在載入問卷…</span>
 <select id="mode" aria-label="匯出作答版本"><option value="filled">補值後作答</option><option value="original">原始作答</option></select>
 <button id="export">匯出勾選資料</button><button id="folder">開啟結果</button>
-<button id="pls" class="primary">Start Analysis-PLS 4</button>
-<button disabled title="信度與效度指標功能規劃中">Start Analysis-OpenPLSEngine</button></footer>
+<button id="openpls" class="primary">Start Analysis-OpenPLSEngine</button></footer>
 </main>
 <script src="/gui.js"></script>
 </html>

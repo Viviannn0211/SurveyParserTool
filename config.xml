@@ -5,17 +5,29 @@
         <id_field>id</id_field>
         <group_field>group</group_field>
         <!-- 多個構念以逗號分隔，例如 Q,O 或 SUE,TE,AE,VI,BE,SP,IE,PI -->
-        <constructs>SUE,TE,AE,VI,BE,SP,IE,PI</constructs>
+        <constructs>SK,OP,CE,RE,FA,CO,SO,LV,LN</constructs>
         <straightline_threshold_percent>50</straightline_threshold_percent>
     </survey_check>
     <group_targets>
-        <group name="A" target="40"/>
-        <group name="B" target="40"/>
-        <group name="C" target="40"/>
-        <group name="D" target="40"/>
+        <group name="A" target="40" />
+        <group name="B" target="40" />
+        <group name="C" target="40" />
+        <group name="D" target="40" />
+        <group name="未分組" target="42" />
     </group_targets>
     <gui>
         <title>問卷檢核</title>
-        <default_csv>csv/questionnaire.csv</default_csv>
+        <default_csv>csv/course_case.csv</default_csv>
     </gui>
+    <analysis workspace="../PLS_notebook" project="1220" model="1220" mode="A" weighting="PATH" standardized="true" initial="default" bootstrap_iterations="100" bootstrap_seed="20261223">
+        <block name="SK" label="技巧發展" count="4" to="LV" />
+        <block name="OP" label="全能的力量" count="3" to="LV" />
+        <block name="CE" label="投入遊戲" count="7" to="LV" />
+        <block name="RE" label="娛樂性" count="5" to="LV" />
+        <block name="FA" label="幻想" count="4" to="LV" />
+        <block name="CO" label="競賽" count="4" to="LV" />
+        <block name="SO" label="社交" count="5" to="LV" />
+        <block name="LV" label="學習價值" count="4" to="LN" />
+        <block name="LN" label="學習成效" count="15" />
+    </analysis>
 </config>
